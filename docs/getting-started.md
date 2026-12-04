@@ -50,6 +50,15 @@ configuration from a PEM or DER certificate:
 
 ### Adding TrustKit as a Dependency
 
+TrustKit requires Android 5.0 (API level 21) or later.
+Its socket factories and report uploads enable TLS 1.2 and newer supported versions.
+TLS 1.0, TLS 1.1, and SSL are disabled.
+TLS 1.3 requires support from both the device's TLS provider and the HTTP client.
+Android 10 (API level 29) and later provide native TLS 1.3 support.
+OkHttp 3.14.9 and 4.12.1 can use TLS 1.3. Legacy OkHttp 2 clients can remain limited to TLS 1.2.
+OkHttp is optional. The pinning helpers support OkHttp 2.7.5, 3.14.9, and 4.12.1.
+Add your selected OkHttp version to your app dependencies.
+
 Add TrustKit to your project's _build.gradle_:
 
 `implementation 'com.datatheorem.android.trustkit:trustkit:<last_version>'`
@@ -167,11 +176,13 @@ protected void onCreate(Bundle savedInstanceState) {
   HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
   connection.setSSLSocketFactory(TrustKit.getInstance().getSSLSocketFactory(serverHostname));
 
-  // OkHttp 3
+  // OkHttp3+
   OkHttpClient client =
-    new OkHttpClient().newBuilder()
-    .sslSocketFactory(TrustKit.getInstance().getSSLSocketFactory(serverHostname),
-                      TrustKit.getInstance().getTrustManager(serverHostname))
+    new OkHttpClient.Builder()
+    .sslSocketFactory(OkHttp3Helper.getSSLSocketFactory(), OkHttp3Helper.getTrustManager())
+    .addInterceptor(OkHttp3Helper.getPinningInterceptor())
+    .followRedirects(false)
+    .followSslRedirects(false)
     .build();
 }
 ```

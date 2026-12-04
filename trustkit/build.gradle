@@ -41,10 +41,26 @@ android {
     }
 }
 
+// OkHttp 3 and 4 share coordinates. Select one explicitly for compatibility tests.
+def okhttpMajor = providers.gradleProperty('trustkitOkHttpMajor').getOrElse('4')
+if (!(okhttpMajor in ['3', '4'])) {
+    throw new GradleException('trustkitOkHttpMajor must be 3 or 4')
+}
+def okhttp = okhttpMajor == '3' ? libs.okhttp3 : libs.okhttp4
+
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == 'com.squareup.okhttp3') {
+            useVersion(okhttp.get().versionConstraint.requiredVersion)
+            because('Check OkHttp 3 and 4 separately without version conflict upgrades')
+        }
+    }
+}
+
 dependencies {
     implementation libs.androidx.annotation
     implementation libs.androidx.preference
-    compileOnly libs.okhttp3
+    compileOnly okhttp
     compileOnly libs.okhttp2
     testImplementation libs.junit
     androidTestImplementation libs.junit
@@ -55,7 +71,8 @@ dependencies {
     androidTestImplementation libs.dexmaker.core
     androidTestImplementation libs.dexmaker.dx
     androidTestImplementation libs.dexmaker.mockito
-    androidTestImplementation libs.okhttp3
+    androidTestImplementation okhttp
+    androidTestImplementation libs.okhttp2
     androidTestImplementation libs.google.play.services.base
 }
 

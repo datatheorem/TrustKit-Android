@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <!-- This XML file is needed for running the unit tests on Android N+ -->
+    <!-- Local TLS tests trust this test-only key but still enforce pins. -->
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="@raw/okhttp_test_cert" overridePins="false" />
+        </trust-anchors>
+    </debug-overrides>
+    <domain-config>
+        <domain>valid.trustkit.com</domain>
+        <pin-set>
+            <pin digest="SHA-256">cG+Dl29+2SCFM45nc7kReulyHsAj/iXm114UUdb5928=</pin>
+            <pin digest="SHA-256">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</pin>
+        </pin-set>
+        <trustkit-config enforcePinning="true" />
+    </domain-config>
+    <domain-config>
+        <domain>invalid.trustkit.com</domain>
+        <pin-set>
+            <pin digest="SHA-256">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</pin>
+            <pin digest="SHA-256">BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA=</pin>
+        </pin-set>
+        <trustkit-config enforcePinning="true" />
+    </domain-config>
     <domain-config>
         <!-- testPinnedDomainSuccessAnchor() -->
         <domain>www.datatheorem.com</domain>

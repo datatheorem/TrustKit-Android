@@ -3,7 +3,7 @@ TrustKit Android
 
 
 [![CI](https://github.com/datatheorem/TrustKit-Android/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/datatheorem/TrustKit-Android/actions/workflows/ci.yml?query=branch%3Amaster)
-[![API](https://img.shields.io/badge/API-16%2B-blue.svg?style=flat)](https://android-arsenal.com/api?level=16)
+[![API](https://img.shields.io/badge/API-21%2B-blue.svg?style=flat)](https://android-arsenal.com/api?level=21)
 [![Maven Central](https://img.shields.io/maven-central/v/com.datatheorem.android.trustkit/trustkit.svg)](https://central.sonatype.com/artifact/com.datatheorem.android.trustkit/trustkit)
 [![MIT License](https://img.shields.io/github/license/datatheorem/trustkit-android.svg)](https://en.wikipedia.org/wiki/MIT_License)
 [![Gitter chat](https://badges.gitter.im/datatheorem/gitter.png)](https://gitter.im/TrustKit/Lobby)
@@ -18,10 +18,14 @@ Overview
 
 TrustKit Android works by extending the [Android N Network Security Configuration](https://developer.android.com/training/articles/security-config.html) in two ways:
 
-* It provides support for the `<pin-set>` (for SSL pinning) and `<debug-overrides>` functionality of the Network Security Configuration to earlier versions of Android, down to API level 17. This allows Apps that support versions of Android earlier than N to implement SSL pinning in a way that is future-proof.
+* It provides support for the `<pin-set>` (for SSL pinning) and `<debug-overrides>` functionality of the Network Security Configuration to earlier versions of Android, down to API level 21. This allows Apps that support versions of Android earlier than N to implement SSL pinning in a way that is future-proof.
 * It adds the ability to send reports when pinning validation failed for a specific connection. Reports have a format that is similar to the report-uri feature of [HTTP Public Key Pinning](https://developer.mozilla.org/en-US/docs/Web/HTTP/Public_Key_Pinning) and [TrustKit iOS](https://github.com/datatheorem/trustkit).
 
-For better compatibility, TrustKit will also run on API level 16 but its functionality will be disabled.
+TrustKit requires Android 5.0 (API level 21) or later.
+TrustKit's socket factories and report uploads require TLS 1.2 or newer.
+TLS 1.3 is enabled when the device's TLS provider and HTTP client support it.
+Android 10 (API level 29) and later provide native TLS 1.3 support.
+Older devices retain TLS 1.2 support. Legacy OkHttp 2 clients can limit connections to TLS 1.2.
 
 
 Getting Started
@@ -96,6 +100,9 @@ The path to the XML policy should then be specified [in the App's manifest](http
 
 Then, TrustKit should be initialized with the same path:
 
+OkHttp remains optional. Add OkHttp `2.7.5`, `3.14.9`, or `4.12.1` to your app to use the corresponding helper.
+`OkHttp3Helper` supports both 3.x and 4.x. Disable HTTP and HTTPS redirects when you use a pinning helper.
+
 ```java
 @Override
 protected void onCreate(Bundle savedInstanceState) {
@@ -119,22 +126,15 @@ protected void onCreate(Bundle savedInstanceState) {
   HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
   connection.setSSLSocketFactory(TrustKit.getInstance().getSSLSocketFactory(serverHostname));
 
-  // OkHttp 2.x
+  // OkHttp 2.7.5
   OkHttpClient client =
     new OkHttpClient()
         .setSslSocketFactory(OkHttp2Helper.getSSLSocketFactory());
   client.interceptors().add(OkHttp2Helper.getPinningInterceptor());
   client.setFollowRedirects(false);
+  client.setFollowSslRedirects(false);
 
-  // OkHttp 3.0.x, 3.1.x and 3.2.x
-  OkHttpClient client =
-    new OkHttpClient.Builder()
-        .sslSocketFactory(OkHttp3Helper.getSSLSocketFactory())
-        .addInterceptor(OkHttp3Helper.getPinningInterceptor())
-        .followRedirects(false)
-        .followSslRedirects(false)
-
-  // OkHttp 3.3.x and higher
+  // OkHttp 3.14.9 and 4.12.1 (both use the okhttp3 package)
   OkHttpClient client =
     new OkHttpClient.Builder()
         .sslSocketFactory(OkHttp3Helper.getSSLSocketFactory(), OkHttp3Helper.getTrustManager())

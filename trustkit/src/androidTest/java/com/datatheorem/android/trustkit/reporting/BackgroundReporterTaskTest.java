@@ -3,12 +3,17 @@ package com.datatheorem.android.trustkit.reporting;
 import static com.datatheorem.android.trustkit.CertificateUtils.testCertChainPem;
 import static junit.framework.Assert.assertEquals;
 import static junit.framework.Assert.assertNull;
+import static junit.framework.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import android.os.Build;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.datatheorem.android.trustkit.TestableTrustKit;
 import com.datatheorem.android.trustkit.config.PublicKeyPin;
 import com.datatheorem.android.trustkit.pinning.PinningValidationResult;
+import com.datatheorem.android.trustkit.utils.TlsSocketFactory;
 import com.datatheorem.android.trustkit.utils.VendorIdentifier;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -20,12 +25,18 @@ import java.net.URLConnection;
 import java.net.URLStreamHandler;
 import java.sql.Date;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 
 public class BackgroundReporterTaskTest {
 
@@ -185,6 +196,40 @@ public class BackgroundReporterTaskTest {
 
         assertEquals(
                 "Bearer secret", handler.connection.getRecordedRequestProperty("Authorization"));
+    }
+
+    @Test
+    public void testHttpsReportsUseTls12AndNewer() throws Exception {
+        final HttpsURLConnection connection = mock(HttpsURLConnection.class);
+        when(connection.getOutputStream()).thenReturn(new ByteArrayOutputStream());
+        when(connection.getResponseCode()).thenReturn(200);
+        URL url =
+                new URL(
+                        null,
+                        "https://reports.example.com/report",
+                        new URLStreamHandler() {
+                            @Override
+                            protected URLConnection openConnection(URL ignored) {
+                                return connection;
+                            }
+                        });
+        assertEquals(
+                Integer.valueOf(200), new BackgroundReporterTask().doInBackground(report, url));
+        ArgumentCaptor<SSLSocketFactory> factory = ArgumentCaptor.forClass(SSLSocketFactory.class);
+        verify(connection).setSSLSocketFactory(factory.capture());
+        assertTrue(factory.getValue() instanceof TlsSocketFactory);
+        try (SSLSocket socket = (SSLSocket) factory.getValue().createSocket()) {
+            List<String> enabled = Arrays.asList(socket.getEnabledProtocols());
+            assertTrue(enabled.contains("TLSv1.2"));
+            assertTrue(
+                    !enabled.contains("TLSv1")
+                            && !enabled.contains("TLSv1.1")
+                            && !enabled.contains("SSLv3"));
+            if (Arrays.asList(socket.getSupportedProtocols()).contains("TLSv1.3")) {
+                assertTrue(enabled.contains("TLSv1.3"));
+            }
+        }
+        verify(connection).disconnect();
     }
 
     private static final class RecordingUrlStreamHandler extends URLStreamHandler {

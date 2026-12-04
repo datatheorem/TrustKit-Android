@@ -5,7 +5,6 @@ import static org.mockito.Matchers.eq;
 import static org.mockito.Mockito.verify;
 
 import android.os.Build;
-import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.datatheorem.android.trustkit.pinning.PinningValidationResult;
 import com.datatheorem.android.trustkit.reporting.BackgroundReporter;
@@ -150,7 +149,8 @@ public class HttpLibrariesTest {
                         .newBuilder()
                         .sslSocketFactory(
                                 TestableTrustKit.getInstance()
-                                        .getSSLSocketFactory(testUrl.getHost()))
+                                        .getSSLSocketFactory(testUrl.getHost()),
+                                TestableTrustKit.getInstance().getTrustManager(testUrl.getHost()))
                         .build();
         try {
             Request request = new Request.Builder().url(testUrl).build();
@@ -178,17 +178,10 @@ public class HttpLibrariesTest {
                         eq(PinningValidationResult.FAILED));
     }
 
-    // A specific test is needed for the previous version of the OkHttpClient Builder.
-    // The previous one signature only asks for a SSLSocketFactory compare to the newBuilder asking
-    // for
-    // a SSLSocketFactory and a TrustManager.
-    // It's a common issue with this version of OkHttp :
-    // https://github.com/square/okhttp/issues/2323#issuecomment-185055040/
-    // More information about they're trying to extract all the SSL needed object here :
-    // https://github.com/square/okhttp/blob/okhttp_31/okhttp/src/main/java/okhttp3/internal/Platform.java
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.JELLY_BEAN)
+    // Also cover constructing the builder directly, using the explicit trust manager required by
+    // 4.x.
     @Test
-    public void testOkhttp3WithTrustKitOldBuilder() throws MalformedURLException {
+    public void testOkhttpWithTrustKitDirectBuilder() throws MalformedURLException {
         if (Build.VERSION.SDK_INT < 17) {
             // TrustKit does not do anything for API level < 17 hence the connection will succeed
             return;
@@ -203,7 +196,8 @@ public class HttpLibrariesTest {
                 new OkHttpClient.Builder()
                         .sslSocketFactory(
                                 TestableTrustKit.getInstance()
-                                        .getSSLSocketFactory(testUrl.getHost()))
+                                        .getSSLSocketFactory(testUrl.getHost()),
+                                TestableTrustKit.getInstance().getTrustManager(testUrl.getHost()))
                         .build();
         try {
             Request request = new Request.Builder().url(testUrl).build();

@@ -80,14 +80,15 @@ jobs:
       - run: ./gradlew :${{ matrix.module }}:assembleDebug
 
   instrumentation-tests:
-    name: Instrumentation tests (API ${{ matrix.api-level }})
+    name: Instrumentation tests (API ${{ matrix.api-level }}, OkHttp ${{ matrix.okhttp-major }})
     needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        api-level: [27, 36]
+        api-level: [21, 27, 36]
+        okhttp-major: ['3', '4']
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
@@ -97,11 +98,11 @@ jobs:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
           target: default
-          script: ./gradlew :trustkit:connectedDebugAndroidTest
+          script: ./gradlew :trustkit:connectedDebugAndroidTest -PtrustkitOkHttpMajor=${{ matrix.okhttp-major }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: instrumentation-reports-api-${{ matrix.api-level }}
+          name: instrumentation-reports-api-${{ matrix.api-level }}-okhttp-${{ matrix.okhttp-major }}
           path: |
             trustkit/build/reports/androidTests/**
             trustkit/build/outputs/androidTest-results/**
