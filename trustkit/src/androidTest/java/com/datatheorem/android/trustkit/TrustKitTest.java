@@ -27,8 +27,8 @@ public class TrustKitTest {
         assertNotNull(trustkit);
         assertNotNull(TrustKit.getInstance());
         assertNotNull(trustkit.getConfiguration());
-        assertNotNull(trustkit.getSSLSocketFactory("www.datatheorem.com"));
-        assertNotNull(trustkit.getTrustManager("www.datatheorem.com"));
+        assertNotNull(trustkit.getSSLSocketFactory("anchor.example.com"));
+        assertNotNull(trustkit.getTrustManager("anchor.example.com"));
 
         // Initialize again and ensure it fails
         boolean didInitFail = false;
@@ -66,7 +66,7 @@ public class TrustKitTest {
 
         assertNotNull(trustkit);
         DomainPinningPolicy policy =
-                trustkit.getConfiguration().getPolicyForHostname("www.datatheorem.com");
+                trustkit.getConfiguration().getPolicyForHostname("anchor.example.com");
         assertNotNull(policy);
         assertTrue(policy.getReportUris().contains(configuredReportUrl));
     }
@@ -87,7 +87,7 @@ public class TrustKitTest {
 
         assertNotNull(trustkit);
         DomainPinningPolicy policy =
-                trustkit.getConfiguration().getPolicyForHostname("www.datatheorem.com");
+                trustkit.getConfiguration().getPolicyForHostname("anchor.example.com");
         assertNotNull(policy);
         assertTrue(policy.getReportUris().contains(configuredReportUrl));
     }

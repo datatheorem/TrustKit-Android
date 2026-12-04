@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <!-- This XML file is needed for running the unit tests on Android N+ -->
-    <!-- Local TLS tests trust this test-only key but still enforce pins. -->
+    <!-- Trust the loopback server's root while enforcing pins on its validated chain. -->
     <debug-overrides>
         <trust-anchors>
-            <certificates src="@raw/okhttp_test_cert" overridePins="false" />
+            <certificates src="@raw/okhttp_test_root" overridePins="false" />
         </trust-anchors>
     </debug-overrides>
     <domain-config>
@@ -25,10 +25,10 @@
     </domain-config>
     <domain-config>
         <!-- testPinnedDomainSuccessAnchor() -->
-        <domain>www.datatheorem.com</domain>
+        <domain>anchor.example.com</domain>
         <pin-set>
-            <!-- CA key for Google Trust Services (cert valid until 27 Jan 2028), as in the iOS tests -->
-            <pin digest="SHA-256">hxqRlPTu1bMS/0DITB1SSu0vd4u/8l8TjPgfaAp63Gc=</pin>
+            <!-- Root CA, omitted from the chain served over TLS -->
+            <pin digest="SHA-256">Hhvf6kpN1Qkf25LR8m2dWnv/to/QBl5rfrkkHDXP9Hs=</pin>
             <pin digest="SHA-256">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</pin>
         </pin-set>
         <trustkit-config enforcePinning="true">
@@ -36,10 +36,10 @@
     </domain-config>
     <domain-config>
         <!-- testPinnedDomainSuccessIntermediate() -->
-        <domain>datatheorem.com</domain>
+        <domain>intermediate.example.com</domain>
         <pin-set>
-            <!-- Intermediate CA key for Google Trust Services WR3, as in the iOS tests -->
-            <pin digest="SHA-256">OdSlmQD9NWJh4EbcOHBxkhygPwNSwA9Q91eounfbcoE=</pin>
+            <!-- Intermediate CA, sent by the loopback server -->
+            <pin digest="SHA-256">KprNqLRAWtyJzPH2Fj4h20O8/XTG0yTKkDAzGm52cQg=</pin>
             <pin digest="SHA-256">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</pin>
         </pin-set>
         <trustkit-config enforcePinning="true">

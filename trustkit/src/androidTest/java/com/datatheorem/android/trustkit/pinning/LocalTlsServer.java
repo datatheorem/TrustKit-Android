@@ -7,10 +7,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.InetAddress;
+import java.net.Socket;
 import java.security.KeyFactory;
 import java.security.KeyStore;
 import java.security.PrivateKey;
 import java.security.cert.Certificate;
+import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.concurrent.ExecutorService;
@@ -22,6 +24,7 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLHandshakeException;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 
 /** A loopback-only TLS server. The bundled private key is for tests only. */
 final class LocalTlsServer implements AutoCloseable {
@@ -35,10 +38,10 @@ final class LocalTlsServer implements AutoCloseable {
     }
 
     LocalTlsServer(Context context, String... protocols) throws Exception {
-        Certificate certificate;
-        try (InputStream input = openResource(context, "okhttp_test_cert")) {
-            certificate = CertificateFactory.getInstance("X.509").generateCertificate(input);
-        }
+        Certificate[] chain = {
+            readCertificate(context, "okhttp_test_cert"),
+            readCertificate(context, "okhttp_test_intermediate")
+        };
         StringBuilder pem = new StringBuilder();
         try (BufferedReader reader =
                 new BufferedReader(
@@ -58,7 +61,7 @@ final class LocalTlsServer implements AutoCloseable {
         KeyStore keys = KeyStore.getInstance(KeyStore.getDefaultType());
         keys.load(null, null);
         char[] password = "test-only".toCharArray();
-        keys.setKeyEntry("server", key, password, new Certificate[] {certificate});
+        keys.setKeyEntry("server", key, password, chain);
         KeyManagerFactory managers =
                 KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
         managers.init(keys, password);
@@ -85,6 +88,9 @@ final class LocalTlsServer implements AutoCloseable {
                                 while ((line = request.readLine()) != null && !line.isEmpty()) {
                                     // Read the request headers before sending the response.
                                 }
+                                if (line == null) {
+                                    return; // A handshake-only client has closed the connection.
+                                }
                                 socket.getOutputStream()
                                         .write(
                                                 "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK"
@@ -98,6 +104,13 @@ final class LocalTlsServer implements AutoCloseable {
                         });
     }
 
+    static Certificate readCertificate(Context context, String name)
+            throws IOException, CertificateException {
+        try (InputStream input = openResource(context, name)) {
+            return CertificateFactory.getInstance("X.509").generateCertificate(input);
+        }
+    }
+
     private static InputStream openResource(Context context, String name) {
         int id = context.getResources().getIdentifier(name, "raw", context.getPackageName());
         return context.getResources().openRawResource(id);
@@ -105,6 +118,15 @@ final class LocalTlsServer implements AutoCloseable {
 
     String url(String hostname) {
         return "https://" + hostname + ":" + server.getLocalPort() + "/";
+    }
+
+    void handshake(SSLSocketFactory factory, String hostname) throws IOException {
+        int port = server.getLocalPort();
+        try (Socket tcp = new Socket(server.getInetAddress(), port);
+                SSLSocket tls = (SSLSocket) factory.createSocket(tcp, hostname, port, true)) {
+            tls.setSoTimeout(10000);
+            tls.startHandshake();
+        }
     }
 
     String negotiatedProtocol() {
