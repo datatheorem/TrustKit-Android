@@ -1,6 +1,8 @@
 package com.datatheorem.android.trustkit;
 
 import static junit.framework.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
 import static org.mockito.Matchers.eq;
 import static org.mockito.Mockito.verify;
 
@@ -17,6 +19,7 @@ import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.List;
 import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import org.junit.Before;
@@ -176,6 +179,80 @@ public class HttpLibrariesTest {
                                         .getConfiguration()
                                         .getPolicyForHostname(testUrl.getHost())),
                         eq(PinningValidationResult.FAILED));
+    }
+
+    // OkHttp 3 still accepts a socket factory without a trust manager, and then reads the trust
+    // manager by reflection through TlsSocketFactory's "delegate" field. OkHttp 4 on Android can
+    // only do this for the platform's own factory class, so this runs with OkHttp 3 only.
+    @Test
+    @SuppressWarnings("deprecation")
+    public void testOkhttp3WithTrustKitSocketFactoryOnly() throws Exception {
+        assumeFalse("OkHttp 4 needs the trust manager overload", isOkHttp4OrNewer());
+        assumeTrue(
+                "OkHttp cannot read the trust manager from this platform's socket factory",
+                canOkHttpReadPlatformTrustManager());
+        // Initialize TrustKit
+        TestableTrustKit.initializeWithNetworkSecurityConfiguration(
+                InstrumentationRegistry.getInstrumentation().getContext(), reporter);
+
+        // Building the client must not fail to extract the trust manager
+        OkHttpClient client =
+                new OkHttpClient.Builder()
+                        .sslSocketFactory(
+                                TestableTrustKit.getInstance()
+                                        .getSSLSocketFactory(testUrl.getHost()))
+                        .build();
+
+        // Test a connection
+        boolean didReceiveHandshakeError = false;
+        try {
+            Request request = new Request.Builder().url(testUrl).build();
+            client.newCall(request).execute();
+        } catch (IOException e) {
+            if ((e.getCause() instanceof CertificateException
+                    && (e.getCause().getMessage().startsWith("Pin verification failed")))) {
+                didReceiveHandshakeError = true;
+            }
+        }
+
+        assertTrue(didReceiveHandshakeError);
+
+        // Ensure the reporter was called
+        verify(reporter)
+                .pinValidationFailed(
+                        eq(testUrl.getHost()),
+                        eq(0),
+                        (List<X509Certificate>) org.mockito.Matchers.isNotNull(),
+                        (List<X509Certificate>) org.mockito.Matchers.isNotNull(),
+                        eq(
+                                TestableTrustKit.getInstance()
+                                        .getConfiguration()
+                                        .getPolicyForHostname(testUrl.getHost())),
+                        eq(PinningValidationResult.FAILED));
+    }
+
+    private static boolean isOkHttp4OrNewer() {
+        try {
+            // okhttp3.OkHttp was added in OkHttp 4.
+            Class.forName("okhttp3.OkHttp");
+            return true;
+        } catch (ClassNotFoundException okHttp3) {
+            return false;
+        }
+    }
+
+    // Reading the trust manager relies on hidden platform fields that newer Android versions may
+    // block. TrustKit's factory only needs to work wherever the platform's own factory does.
+    @SuppressWarnings("deprecation")
+    private static boolean canOkHttpReadPlatformTrustManager() throws Exception {
+        SSLContext platformContext = SSLContext.getInstance("TLS");
+        platformContext.init(null, null, null);
+        try {
+            new OkHttpClient.Builder().sslSocketFactory(platformContext.getSocketFactory());
+            return true;
+        } catch (IllegalStateException unsupported) {
+            return false;
+        }
     }
 
     // Also cover constructing the builder directly, using the explicit trust manager required by

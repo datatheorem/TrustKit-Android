@@ -22,6 +22,7 @@ android {
         versionName project.version.toString()
         buildConfigField 'String', 'VERSION_NAME', "\"${project.version}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles 'consumer-rules.pro'
     }
 
     compileOptions {
