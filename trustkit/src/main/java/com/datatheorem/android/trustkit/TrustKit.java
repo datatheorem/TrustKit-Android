@@ -9,18 +9,16 @@ import com.datatheorem.android.trustkit.config.ConfigurationException;
 import com.datatheorem.android.trustkit.config.TrustKitConfiguration;
 import com.datatheorem.android.trustkit.pinning.TrustManagerBuilder;
 import com.datatheorem.android.trustkit.reporting.BackgroundReporter;
+import com.datatheorem.android.trustkit.utils.TlsSocketFactory;
 import com.datatheorem.android.trustkit.utils.TrustKitLog;
 import com.datatheorem.android.trustkit.utils.VendorIdentifier;
 import java.io.IOException;
-import java.security.KeyManagementException;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.util.Set;
-import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocketFactory;
-import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 import org.xmlpull.v1.XmlPullParserException;
 
@@ -37,7 +35,7 @@ import org.xmlpull.v1.XmlPullParserException;
  *
  * <ul>
  *   <li>It provides support for the SSL pinning functionality of the Android N Network Security
- *       Configuration to earlier versions of Android, down to API level 17. This allows Apps
+ *       Configuration to earlier versions of Android, down to API level 21. This allows Apps
  *       supporting versions of Android that earlier than N to implement SSL pinning in a way that
  *       is future-proof.
  *   <li>It adds the ability to send reports when pinning validation failed for a specific
@@ -337,21 +335,16 @@ public class TrustKit {
      * different domain. However, pinning validation is only meant to be used on the App's API
      * server(s), and redirections to other domains should not happen in this scenario.
      *
+     * <p>Sockets enable TLS 1.2 and newer versions supported by the active TLS provider. TLS 1.3
+     * requires provider and HTTP client support.
+     *
      * @param serverHostname the server's hostname that the {@code SSLSocketFactory} will be used to
      *     connect to. This hostname will be used to retrieve the pinning policy from the current
      *     TrustKit configuration.
      */
     @NonNull
     public SSLSocketFactory getSSLSocketFactory(@NonNull String serverHostname) {
-        try {
-            SSLContext sslContext = SSLContext.getInstance("TLSv1.2");
-            sslContext.init(null, new TrustManager[] {getTrustManager(serverHostname)}, null);
-
-            return sslContext.getSocketFactory();
-        } catch (NoSuchAlgorithmException | KeyManagementException e) {
-            e.printStackTrace();
-            throw new IllegalStateException("Should not happen");
-        }
+        return new TlsSocketFactory(getTrustManager(serverHostname));
     }
 
     /**

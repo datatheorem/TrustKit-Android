@@ -3,14 +3,13 @@ package com.datatheorem.android.trustkit.pinning;
 import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
-import java.security.KeyManagementException;
-import java.security.NoSuchAlgorithmException;
-import javax.net.ssl.SSLContext;
+import com.datatheorem.android.trustkit.utils.TlsSocketFactory;
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.X509TrustManager;
 import okhttp3.Interceptor;
 import okhttp3.Request;
 
+/** Pinning support for OkHttp 3.x and 4.x, which both use the {@code okhttp3} package. */
 public class OkHttp3Helper {
     private static X509TrustManager trustManager;
 
@@ -28,19 +27,13 @@ public class OkHttp3Helper {
      * validation to the connections.
      *
      * <p>The {@code SSLSocketFactory} is configured for the current TrustKit configuration and will
-     * enforce the configuration's pinning policy.
+     * enforce the configuration's pinning policy. Pass {@link #getTrustManager()} as the second
+     * argument to {@code OkHttpClient.Builder.sslSocketFactory}. Add {@link
+     * #getPinningInterceptor()} as an application interceptor and disable HTTP and HTTPS redirects.
      */
     @NonNull
     public static SSLSocketFactory getSSLSocketFactory() {
-        try {
-            SSLContext sslContext = SSLContext.getInstance("TLSv1.2");
-            sslContext.init(null, new X509TrustManager[] {trustManager}, null);
-
-            return sslContext.getSocketFactory();
-        } catch (NoSuchAlgorithmException | KeyManagementException e) {
-            e.printStackTrace();
-            throw new IllegalStateException("SSLSocketFactory creation failed");
-        }
+        return new TlsSocketFactory(trustManager);
     }
 
     /**

@@ -15,10 +15,11 @@ junit = "4.12"
 kotlin = "1.9.25"
 ktfmt = "0.61"
 material = "1.0.0"
-minSdk = "16"
+minSdk = "21"
 mockito = "1.10.19"
-okhttp2 = "2.4.0"
-okhttp3 = "3.11.0"
+okhttp2 = "2.7.5"
+okhttp3 = "3.14.9"
+okhttp4 = "4.12.1"
 play-services-base = "11.0.0"
 spotless = "8.10.0"
 targetSdk = "36"
@@ -42,6 +43,7 @@ kotlin-stdlib-jdk7 = { module = "org.jetbrains.kotlin:kotlin-stdlib-jdk7", versi
 mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
 okhttp2 = { module = "com.squareup.okhttp:okhttp", version.ref = "okhttp2" }
 okhttp3 = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp3" }
+okhttp4 = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp4" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

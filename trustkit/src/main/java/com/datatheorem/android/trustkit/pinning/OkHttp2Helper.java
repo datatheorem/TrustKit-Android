@@ -3,11 +3,9 @@ package com.datatheorem.android.trustkit.pinning;
 import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
+import com.datatheorem.android.trustkit.utils.TlsSocketFactory;
 import com.squareup.okhttp.Interceptor;
 import com.squareup.okhttp.Request;
-import java.security.KeyManagementException;
-import java.security.NoSuchAlgorithmException;
-import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.X509TrustManager;
 
@@ -32,15 +30,7 @@ public class OkHttp2Helper {
      */
     @NonNull
     public static SSLSocketFactory getSSLSocketFactory() {
-        try {
-            SSLContext sslContext = SSLContext.getInstance("TLSv1.2");
-            sslContext.init(null, new X509TrustManager[] {trustManager}, null);
-
-            return sslContext.getSocketFactory();
-        } catch (NoSuchAlgorithmException | KeyManagementException e) {
-            e.printStackTrace();
-            throw new IllegalStateException("SSLSocketFactory creation failed");
-        }
+        return new TlsSocketFactory(trustManager);
     }
 
     /**

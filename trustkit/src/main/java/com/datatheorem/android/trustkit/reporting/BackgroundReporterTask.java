@@ -5,21 +5,18 @@ import android.util.Base64;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.datatheorem.android.trustkit.pinning.SystemTrustManager;
+import com.datatheorem.android.trustkit.utils.TlsSocketFactory;
 import com.datatheorem.android.trustkit.utils.TrustKitLog;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.security.KeyManagementException;
-import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.net.ssl.HttpsURLConnection;
-import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocketFactory;
-import javax.net.ssl.TrustManager;
 
 // This returns an obscure threading error on API level < 16
 class BackgroundReporterTask extends AsyncTask<Object, Void, Integer> {
@@ -110,21 +107,6 @@ class BackgroundReporterTask extends AsyncTask<Object, Void, Integer> {
     }
 
     private static SSLSocketFactory getSystemSSLSocketFactory() {
-        SSLContext context;
-        try {
-            context = SSLContext.getInstance("TLSv1.2");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Should never happen");
-        }
-        if (context == null) {
-            throw new IllegalStateException("Should never happen");
-        }
-
-        try {
-            context.init(null, new TrustManager[] {SystemTrustManager.getInstance()}, null);
-        } catch (KeyManagementException e) {
-            throw new IllegalStateException("Should never happen");
-        }
-        return context.getSocketFactory();
+        return new TlsSocketFactory(SystemTrustManager.getInstance());
     }
 }
